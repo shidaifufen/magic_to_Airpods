@@ -1,6 +1,7 @@
 package com.shidaifufen.magic2airpods5;
 
 import android.app.PendingIntent;
+import android.app.BroadcastOptions;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
@@ -45,8 +46,13 @@ public class NoiseWidgetProvider extends AppWidgetProvider {
                     .edit().putInt(KEY_MODE, mode).apply();
 
             Intent bridge = new Intent(ACTION_BRIDGE);
+            bridge.setPackage("me.kavishdevar.librepods");
             bridge.putExtra(EXTRA_MODE, mode);
-            context.sendBroadcast(bridge);
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                context.sendBroadcast(bridge, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+            } else {
+                context.sendBroadcast(bridge);
+            }
             Log.i(TAG, "widget click, mode=" + mode);
 
             AppWidgetManager manager = AppWidgetManager.getInstance(context);

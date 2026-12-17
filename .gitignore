@@ -6,3 +6,4 @@ dex/
 rescompiled/
 base.apk
 aligned.apk
+*.idsig

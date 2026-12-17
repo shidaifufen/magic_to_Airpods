@@ -1,120 +1,32 @@
-# MagicToAirPods5
+# MagicToAirPods
 
-让 **荣耀 MagicOS** 的控制中心「设备互联中心」支持 **AirPods 5**：显示耳机电量、噪声控制、查找耳机；
-并内置一个**荣耀风格三档降噪桌面小组件**（降噪 / 通透 / 关闭，点击即切）。
+荣耀 MagicOS 的 AirPods 适配与控制模块。原项目名为 MagicToAirPods5。v1.3 保留原应用包名 `com.shidaifufen.magic2airpods5` 和发布证书，现有 v1.2 可覆盖安装。
 
-> **设计原则：官方支持优先。** 模块启动时会检测荣耀智慧空间的白名单里是否已出现 AirPods 5；
-> **如果官方已支持，模块会自动跳过白名单绕过、只保留桌面小组件功能**，避免与官方逻辑冲突；
-> 只有官方还不认识 AirPods 5 时才启用 hook。
+## 选择功能
 
-> 适用：荣耀 MagicOS 11（实测机型 LDY-AN00 / 荣耀 Magic8 Pro Air / 天玑 9500）
-> 依赖：KernelSU/Magisk + Zygisk Next + LSPosed 2.x（API 102）+ LibrePods
+| 功能 | 用法 | LSPosed 作用域与依赖 | 风险与限制 |
+| --- | --- | --- | --- |
+| 原生耳机桌面组件 | 从桌面添加「原生耳机控制」。可调节组件尺寸，显示设备支持的左右耳及充电盒电量、充电状态和噪声模式。控件包括降噪、关闭、通透和自适应 | 荣耀音频配件服务 `com.hihonor.audioaccessorymanager`。原生组件需要 Android 15 或更高版本及兼容的 MagicOS 服务 | 支持模式由耳机与佩戴状态决定。首次可打开系统蓝牙耳机详情以初始化；未连时按模式按钮可请求回连最近设备。回连可能唤起荣耀原生配件服务并申请 Root |
+| 耳机通知 | 在「原生耳机控制」开启通知。点击模式标签按勾选项循环，使用系统展开按钮查看完整面板 | 音频配件服务、通知权限。额外选择 `com.android.systemui`，可在兼容的 MagicOS 上点击折叠通知主体展开 | 依赖系统通知行实现。系统更新后可先用系统展开按钮，异常时关闭 SystemUI 作用域 |
+| 耳机设备图 | 使用荣耀设备中心的耳机图；未取得设备图时显示默认图 | 可选荣耀互联设备中心 `com.hihonor.controlcenter` | 依赖系统设备图的可用性，系统未识别的耳机可能没有对应图片 |
+| AirPods 5 原生识别适配 | 在荣耀设备互联中心使用原项目支持的耳机卡片 | 荣耀智慧空间 `com.hihonor.magichome` | 延续 v1.2 的判定适配。读取到官方支持标记后跳过，系统版本变化可能影响型号判断，异常时可撤掉智慧空间作用域 |
+| LibrePods 三档组件 | 添加「LibrePods 降噪控制」，切换降噪、通透、关闭 | LibrePods `me.kavishdevar.librepods`。已配对的耳机需由 LibrePods 管理 | 高亮记录最近点击，实际模式取决于 LibrePods 和耳机。程序未运行、型号不支持或耳机未连接时切换可能无效 |
 
----
+## 安装与升级
 
-## 功能
+1. 从 [GitHub Releases](https://github.com/shidaifufen/magic_to_Airpods/releases) 下载 APK。
+2. 在支持 libxposed API 102 的 LSPosed 中启用 **MagicToAirPods**，按实际功能勾选上表的作用域。手机需具备 Root 和可用的 LSPosed 环境。
+3. 重载受影响的应用进程。原生小组件首次使用时先连耳机并打开系统耳机详情，然后添加小组件。
+4. 从 OHealthBridge 总版迁移时，重新添加本项目的小组件并重选通知循环项。避免同时使用两个原生组件发命令，原总版其他模块可继续使用。
 
-### 1. 原生 AirPods 支持（荣耀控制中心卡片）
+原生控制复用荣耀当前的已配对耳机管理器，电量和模式来自原生回报。没有配置网络权限。耳机名称、蓝牙标识、设置及图片可能保存在应用私有目录。回连、模式切换等操作由用户点击发起。遇到通话、蓝牙或系统界面异常，可停用相应作用域并重载该进程。
 
-- ✅ AirPods 5 在控制中心「设备互联中心」显示为受支持的 Apple 耳机
-- ✅ 左右耳 + 充电盒电量
-- ✅ 噪声控制入口、查找耳机入口
-- 不修改系统分区，随时可卸载还原
+## 适配与验证
 
-### 2. 荣耀风格三档降噪小组件
+源码和 APK 构建已检查。v1.3 的新包完成签名连续性核验，仍需在实物上验证独立模块的首次加载、电量更新、四档切换、通知展开与点击回连。原生路径主要来自荣耀 MagicOS 11 的适配，其他 MagicOS 版本及各 AirPods 代际的兼容性仍需分别验证。
 
-- ✅ 桌面小组件：**降噪 / 通透 / 关闭** 三个按钮，点击即切
-- ✅ 当前模式高亮（记住最后一次点击）
-- ✅ 通过 LibrePods 自己的 AACP 通道下发，稳定可靠
-- 添加方式：长按桌面空白 → 小组件 → 找到 **MagicToAirPods5** → 拖「降噪控制」到桌面
+## 构建与许可
 
-```
-[降噪] [通透] [关闭]     ← 小组件（3×1，可拉伸）
-```
+使用 PowerShell 7、JDK 17、Android SDK platform 36、build-tools 36 及 [libxposed API 102](https://central.sonatype.com/artifact/io.github.libxposed/api)。将 API AAR 里的 `classes.jar` 路径设为 `LIBXPOSED_JAR`，执行 `pwsh -File build.ps1`。构建脚本输出到 `release/`。
 
-## 原理
-
-### AirPods 5 识别（荣耀侧）
-
-荣耀的原生 AirPods 支持由「智慧空间」`com.hihonor.magichome` 实现。其中的
-`com.hihonor.magichome.devicemanager.data.AppleAirDevManager` 会用
-`isSupportAirPodsDevice(deviceArr, prodIdList)` 判断耳机型号是否在其**云端下发**的
-产品白名单 `prodIdList` 里（本地缓存于 `batteryServices.db` 的 `batteryConfig` 表）。
-
-MagicOS 11.0.0.110 的白名单包含 AirPods 1/2/3/4/Pro 1/Pro 2/Pro 2 USB-C/Pro 3/Max，
-**不包含 AirPods 5**，所以整条 AirPods 处理链路被跳过，控制中心就没有耳机卡片。
-
-本模块通过 LSPosed hook 把 `AppleAirDevManager` 中返回 boolean 的判定方法
-（0 参数 / 单 String 参数）强制返回 `true`，从而绕过型号白名单。
-
-### 降噪小组件（LibrePods 侧）
-
-LibrePods 官方 `NoiseControlWidget` 的切换逻辑是：
-
-```
-Intent action = "ACTION_SET_ANC_MODE"
-extra "ANC_MODE" = 1(关闭) / 2(降噪) / 3(通透) / 4(自适应)
-→ ServiceManager.getService().aacpManager.sendControlCommand(LISTENING_MODE, mode)
-```
-
-该 receiver 没有导出（普通 App 发不进去）。本模块的做法：
-
-1. 模块 APK 自带 `NoiseWidgetProvider` 桌面小组件（降噪/通透/关闭三按钮）；
-2. 模块在 **LibrePods 进程**里 hook `AirPodsService.onCreate()`，拿到 Service Context 后
-   动态注册一个受**签名权限**保护的桥接收器（`com.shidaifufen.magic2airpods5.SEND_ANC`）；
-3. 小组件点击 → 发广播给桥接 → 桥接在 LibrePods 进程内转发成官方的
-   `ACTION_SET_ANC_MODE` 广播 → 走 LibrePods 自己的 AACP 控制通道。
-
-## 安装
-
-1. 安装本仓库 `release/` 目录下的 APK（v1.1）；
-2. 打开 LSPosed 管理器 → 模块 → 启用 **MagicToAirPods5**；
-3. 作用域勾选：**荣耀智慧空间**（`com.hihonor.magichome`）和 **LibrePods**（`me.kavishdevar.librepods`）；
-4. 重启「智慧空间」与 LibrePods 进程（或重启手机）后生效；
-5. 连接 AirPods 5，打开控制中心 → 设备互联中心查看；桌面添加「降噪控制」小组件即可切换模式。
-
-> 小组件依赖 LibrePods 在后台运行；若点击无反应，请确认 LibrePods 未被系统冻结/杀死
-> （设置 → 应用 → LibrePods → 电池：不限制）。
-
-## 已适配环境
-
-| 项目 | 版本 |
-|---|---|
-| 设备 | LDY-AN00（荣耀 Magic8 Pro Air） |
-| 系统 | MagicOS 11.0.0.110 (SP7C00E110R103P1) / Android 17 |
-| 智慧空间 | 10.60.08.300 |
-| LibrePods | 最新版（`me.kavishdevar.librepods`） |
-| LSPosed | 2.2.1 (API 102) + Zygisk Next |
-| Root | KernelSU Next |
-
-不同版本的「智慧空间」中该类的方法名可能不同。本模块会在运行时遍历
-`AppleAirDevManager` 的所有 boolean 方法并 hook（不依赖具体混淆名），
-若未来版本改类名/包名则需更新 `MAGICHOME_CLS`。
-
-## 风险与免责
-
-- 只 hook 荣耀智慧空间与 LibrePods 的进程内方法，**不修改系统文件**，卸载即还原；
-- 强制 boolean 判定可能使其他 Apple 型号也被当作"受支持"——实测 AirPods Pro 2/Pro 3 仍正常；
-- 小组件切换依赖 LibrePods 的 AACP 通道，AirPods 未连接时点击无效；
-- 本项目与荣耀、Apple、LibrePods 均无关联；使用风险自负。
-
-## 构建
-
-需要：JDK 17、Android SDK（build-tools 36、platform android-36）、
-[libxposed api 102](https://central.sonatype.com/artifact/io.github.libxposed/api)（compileOnly）。
-
-```powershell
-# 1) 下载依赖并解压 libxposed：
-#    https://repo1.maven.org/maven2/io/github/libxposed/api/102.0.0/api-102.0.0.aar
-#    解压出 classes.jar 作为编译 classpath
-# 2) 执行 build.ps1（见仓库根目录），产物在 release/
-```
-
-签名密钥：`keystore/magic2airpods5.keystore`（口令 `android`），
-便于二次构建保持同一签名以覆盖安装。
-
-## 变更日志
-
-- **v1.2**：官方支持优先——检测到智慧空间白名单已含 AirPods 5 时自动跳过绕过逻辑，只保留桌面小组件；绕过收窄到已知判定方法，降低对通话等其它逻辑的影响
-- **v1.1**：新增荣耀风格三档降噪小组件 + LibrePods 桥接；scope 增加 `me.kavishdevar.librepods`
-- **v1.0**：AirPods 5 白名单绕过，控制中心显示耳机卡片
+本项目遵循 [MIT](LICENSE)。原生耳机组件移植自 [OHealthBridge-Honor](https://github.com/shidaifufen/OHealthBridge-Honor)。LibrePods 独立获取。本项目由第三方维护，与荣耀、Apple、LibrePods 无隶属关系。

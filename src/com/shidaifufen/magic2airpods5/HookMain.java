@@ -1,15 +1,20 @@
 package com.shidaifufen.magic2airpods5;
 
 import android.content.BroadcastReceiver;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
-import android.util.Log;
+import com.shidaifufen.magic2airpods5.earbuds.EarbudsNotificationExpansion;
+import com.shidaifufen.magic2airpods5.earbuds.HonorEarbudArtwork;
+import com.shidaifufen.magic2airpods5.earbuds.HonorEarbudsBootstrap;
+import com.shidaifufen.magic2airpods5.earbuds.HonorEarbudsSource;
 
 import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam;
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -18,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * MagicToAirPods5
+ * MagicToAirPods
  *
  * 设计原则：**官方支持优先**。
  *  - 如果检测到荣耀官方已经支持 AirPods 5（智慧空间的白名单里已有该型号），
@@ -28,7 +33,7 @@ import java.util.List;
  * 另外：在 LibrePods 进程里建立桥接，让模块自带的「降噪控制」桌面小组件可以切换 ANC 模式。
  */
 public class HookMain extends XposedModule {
-    private static final String TAG = "MagicToAirPods5";
+    private static final String TAG = "MagicToAirPods";
 
     private static final String MAGICHOME_PKG = "com.hihonor.magichome";
     private static final String MAGICHOME_CLS =
@@ -68,6 +73,40 @@ public class HookMain extends XposedModule {
             }
         } catch (Throwable t) {
             log(6, TAG, "hook failed for " + pkg + ": " + t, t);
+        }
+    }
+
+    @Override
+    public void onPackageReady(PackageReadyParam param) {
+        if (!"HONOR".equalsIgnoreCase(Build.MANUFACTURER) || Build.VERSION.SDK_INT < 35) return;
+        ClassLoader loader = param.getClassLoader();
+        Xp.init(this, loader);
+        switch (param.getPackageName()) {
+            case HonorEarbudsSource.PACKAGE:
+                HonorEarbudsSource.install(this, loader);
+                break;
+            case "com.hihonor.controlcenter":
+                HonorEarbudArtwork.install(this, loader);
+                break;
+            case "com.android.systemui":
+                EarbudsNotificationExpansion.install(loader);
+                Xp.hookMethod(Application.class, "attach", new Class<?>[]{Context.class}, new Xp.MethodHook() {
+                    @Override protected Object after(XposedInterface.Chain chain, Object result) {
+                        if (chain.getThisObject() instanceof Application) {
+                            Application app = (Application) chain.getThisObject();
+                            if ("com.android.systemui".equals(app.getPackageName())) {
+                                try {
+                                    HonorEarbudsBootstrap.install(app);
+                                } catch (RuntimeException error) {
+                                    log(5, TAG, "earbud disconnect listener unavailable", error);
+                                }
+                            }
+                        }
+                        return result;
+                    }
+                });
+                break;
+            default: break;
         }
     }
 
@@ -200,7 +239,10 @@ public class HookMain extends XposedModule {
     private void registerBridge(final Context ctx) {
         BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
-                int mode = intent.getIntExtra(EXTRA_MODE, 1);
+                int mode = intent.getIntExtra(EXTRA_MODE, -1);
+                if (mode < 1 || mode > 4) return;
+                if (Build.VERSION.SDK_INT >= 34
+                        && !"com.shidaifufen.magic2airpods5".equals(getSentFromPackage())) return;
                 try {
                     Intent fwd = new Intent();
                     fwd.setClassName(LIBREPODS_PKG, LIBREPODS_RECEIVER);
